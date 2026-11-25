@@ -4,14 +4,14 @@ public class MalaltiaPacient {
 
     private int id_diagnosis;
     private int id_patient;
-    private int snomed_code;
+    private String snomed_code;
     private String status;
     private String treatment;
 
     public MalaltiaPacient(){ 
     }
 
-    public MalaltiaPacient(int id_diagnosis, int id_patient, int snomed_code, String status, String treatment){ 
+    public MalaltiaPacient(int id_diagnosis, int id_patient, String snomed_code, String status, String treatment){ 
         this.id_diagnosis = id_diagnosis;
         this.id_patient = id_patient;
         this.snomed_code = snomed_code;
@@ -35,11 +35,11 @@ public class MalaltiaPacient {
         this.id_patient = id_patient;
     }
 
-    public int getSnomed_code() {
+    public String getSnomed_code() {
         return snomed_code;
     }
 
-    public void setSnomed_code(int snomed_code) {
+    public void setSnomed_code(String snomed_code) {
         this.snomed_code = snomed_code;
     }
 

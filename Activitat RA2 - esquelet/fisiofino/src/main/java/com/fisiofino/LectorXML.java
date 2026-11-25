@@ -5,8 +5,11 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -19,6 +22,7 @@ import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.xml.sax.SAXException;
 
+import com.fisiofino.model.Disease;
 import com.fisiofino.model.MalaltiaPacient;
 import com.fisiofino.model.Pacient;
 
@@ -51,6 +55,26 @@ public class LectorXML {
             // Comencem el recorregut recursiu per l'arrel, al nivell 0
             recorrer(arrel, 0,new ArrayList<>(),malalties);
             return malalties;
+    }
+
+    public static List<Disease> llegirDiseases(Path entradaXML)
+            throws IOException, ParserConfigurationException, SAXException {
+        Document doc = obtenirDocument(entradaXML);
+        NodeList codis = doc.getElementsByTagName("code");
+        Map<String, Disease> diseases = new LinkedHashMap<>();
+
+        for (int i = 0; i < codis.getLength(); i++) {
+            Element codi = (Element) codis.item(i);
+            if ("SNOMED-CT".equals(codi.getAttribute("codeSystem"))) {
+                String snomedCode = codi.getAttribute("code");
+                String nom = codi.getTextContent().trim();
+                if (!snomedCode.isEmpty() && !nom.isEmpty()) {
+                    diseases.putIfAbsent(snomedCode, new Disease(snomedCode, nom));
+                }
+            }
+        }
+
+        return new ArrayList<>(diseases.values());
     }
 
     /**
@@ -89,16 +113,11 @@ public class LectorXML {
         for (int i = 0; i < atributs.getLength(); i++) {
             Node at = atributs.item(i);
             if (node.getNodeName().equals("telecom")) {
-                 if (at.getTextContent().contains("tel")) {
+                 if (p != null && at.getTextContent().contains("tel")) {
                     p.setTelephone(at.getTextContent().substring(4));
                 }
-                if (at.getTextContent().contains("mailto")) {
+                if (p != null && at.getTextContent().contains("mailto")) {
                     p.setEmail(at.getTextContent().substring(7));
-                }
-            }
-            if (node.getNodeName().equals("code")) {
-                if (at.getTextContent().contains("SNOMED")) {
-                    mp.setSnomed_code(Integer.parseInt(at.getTextContent().substring(7)));
                 }
             }
             /******************** HAS DE COMPLETAR EL CODI ***************/
@@ -107,46 +126,54 @@ public class LectorXML {
         // Cas base 2: element fulla (nom, cognoms...) -> mostrem nom i text a la mateixa línia
         if (esFulla(node)) {
             //PACIENT
-            if (node.getNodeName().equals("given")) {
+            if (p != null && node.getNodeName().equals("given")) {
                 p.setIdPatient(node.getTextContent());
             } 
-            if (node.getNodeName().equals("family")) {
+            if (p != null && node.getNodeName().equals("family")) {
                 p.setFamilyName(node.getTextContent());
             }
-            if (node.getNodeName().equals("birthTime")) {
-                p.setBirthDate(LocalDate.parse(node.getTextContent()));
+            if (p != null && node.getNodeName().equals("birthTime")) {
+                Node value = node.getAttributes().getNamedItem("value");
+                if (value != null) {
+                    p.setBirthDate(LocalDate.parse(value.getNodeValue(), DateTimeFormatter.BASIC_ISO_DATE));
+                }
             }
-            if (node.getNodeName().equals("administrativeGenderCode")) {
+            if (p != null && node.getNodeName().equals("administrativeGenderCode")) {
                 p.setGender(node.getTextContent());
             }
-            if (node.getNodeName().equals("postalCode")) {
+            if (p != null && node.getNodeName().equals("postalCode")) {
                 p.setPostalCode(node.getTextContent());
             }
-            if (node.getNodeName().equals("city")) {
+            if (p != null && node.getNodeName().equals("city")) {
                 p.setCity(node.getTextContent());
             }
-            if (node.getNodeName().equals("streetAddressLine")) {
+            if (p != null && node.getNodeName().equals("streetAddressLine")) {
                 p.setAddress(node.getTextContent());
             }
-            if (node.getNodeName().equals("country")) {
+            if (p != null && node.getNodeName().equals("country")) {
                 p.setCountry(node.getTextContent());
             }
 
             //MALALTIA PACIENT
-            if (node.getNodeName().equals("statusCode")) {
+            if (mp != null && node.getNodeName().equals("statusCode")) {
                 mp.setStatus(node.getTextContent());
             }
-            if (node.getNodeName().equals("value")) {
+            if (mp != null && node.getNodeName().equals("value")) {
                 mp.setTreatment(node.getTextContent());
             }
-            if (node.getNodeName().equals("id")) {
+            if (mp != null && node.getNodeName().equals("id")) {
                 mp.setId_diagnosis(Integer.parseInt(node.getTextContent()));
             }
-            if (node.getNodeName().equals("subject")) {
+            if (mp != null && node.getNodeName().equals("subject")) {
                 mp.setId_patient(Integer.parseInt(node.getTextContent()));
             }
-            if (node.getNodeName().equals("SnomedCode")) {
-                mp.setSnomed_code(Integer.parseInt(node.getTextContent()));
+            if (node.getNodeName().equals("code") && mp != null) {
+                Node codeSystem = node.getAttributes().getNamedItem("codeSystem");
+                Node code = node.getAttributes().getNamedItem("code");
+                if (codeSystem != null && code != null
+                        && codeSystem.getNodeValue().equals("SNOMED-CT")) {
+                    mp.setSnomed_code(code.getNodeValue());
+                }
             }
             return;
         /****************** HAS DE COMPLETAR EL CODI ********************/

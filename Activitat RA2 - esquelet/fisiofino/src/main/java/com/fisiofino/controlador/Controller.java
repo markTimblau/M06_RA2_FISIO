@@ -1,7 +1,17 @@
 package com.fisiofino.controlador;
 
 import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+
+import javax.xml.parsers.ParserConfigurationException;
+
+import org.xml.sax.SAXException;
+
+import com.fisiofino.LectorXML;
 import com.fisiofino.database.GestioPacients;
+import com.fisiofino.model.MalaltiaPacient;
+import com.fisiofino.model.Pacient;
 import com.fisiofino.vista.MenuView;
 
 public class Controller {
@@ -25,10 +35,13 @@ public class Controller {
                 if (opcio == null) break;
 
                 switch (opcio.toUpperCase()) {
-                    case "1": /************** Crida als mètodes que fan la carregarXml(); ************/
-                    /*************** HAS DE COMPLETAR EL CODI ******************/
+                    case "1": 
+                    carregarXml();
+
                         break;
-                    case "2": /************** consultarInfoPersonal(); *******************************/ 
+                    case "2": 
+                    consultarInfoPersonal();
+                    /************** consultarInfoPersonal(); *******************************/ 
                     /*************** HAS DE COMPLETAR EL CODI ******************/
                         break;
                     case "3": /************** consultarInfoMedica(); *********************************/   
@@ -54,5 +67,47 @@ public class Controller {
         vista.mostraMissatge("Fins aviat!");
     }
 
+    private void consultarInfoPersonal() {
+        //String text = MenuView.demana("Escriu el teu DNI");
+        //GestioPacients.findBydniNie(text);
+        // TODO Auto-generated method stub
 
+    }
+
+    private void carregarXml(){
+
+        Path xmlFile = Path.of("pacientes_bluebutton.xml");
+
+        try {
+            List<Pacient>llistaP = LectorXML.llegirPacients(xmlFile);
+
+            if(llistaP != null){
+                for(Pacient item : llistaP){
+                    System.out.println(item);
+                    gestiopacients.CreatePatient(item);
+                }
+            }
+
+            List<MalaltiaPacient>llistaM =  LectorXML.llegirMalalties(xmlFile);
+
+            if(llistaM != null){
+                for(MalaltiaPacient item : llistaM){
+                    System.out.println(item);
+                }
+            }
+        } 
+        catch (IOException ex){
+            System.out.println("Missatge" + ex.getMessage());
+        }
+        catch (ParserConfigurationException ex){
+            System.out.println("Missatge" + ex.getMessage());
+        }
+        catch (SAXException ex){
+            System.out.println("Missatge" + ex.getMessage());
+        }
+        catch (Exception ex){
+            System.out.println("Missatge" + ex.getMessage());
+        }
+        
+    }
 }

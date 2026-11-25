@@ -3,10 +3,10 @@ package com.fisiofino.database;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Properties;
@@ -17,13 +17,15 @@ public class Connexio {
     /************** S'HA D'IMPLEMENTAR TOT INCLOSES LES FUNCIONS
                   DEFINIDES A SOTA        ********************/
 
-    private static final Path FITXER_CONFIG =
-            Path.of("src", "main", "resources", "conn.properties");
     private static HikariDataSource pool;
 
     public static void iniciaConnexio () throws IOException {
         Properties propietats = new Properties();
-        try (BufferedReader lector = Files.newBufferedReader(FITXER_CONFIG)) {
+        InputStream recurs = Connexio.class.getResourceAsStream("/conn.properties");
+        if (recurs == null) {
+            throw new IOException("No s'ha trobat conn.properties als recursos de l'aplicació");
+        }
+        try (InputStreamReader lector = new InputStreamReader(recurs, StandardCharsets.UTF_8)) {
             propietats.load(lector);
         }
 
