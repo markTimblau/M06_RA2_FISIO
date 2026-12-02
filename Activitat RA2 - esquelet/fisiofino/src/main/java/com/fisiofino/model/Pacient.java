@@ -12,7 +12,7 @@ import java.time.LocalDate;
 
 public class Pacient {
 
-    private String idPatient;
+    private int idPatient;
     private String givenName;
     private String familyName;
     private String nif;
@@ -28,7 +28,7 @@ public class Pacient {
     public Pacient() {
     }
 
-    public Pacient(String idPatient, String givenName, String familyName, String nif,
+    public Pacient(int idPatient, String givenName, String familyName, String nif,
                    LocalDate birthDate, String gender, String address,
                    String city, String postalCode, String country,
                    String telephone, String email) {
@@ -46,11 +46,11 @@ public class Pacient {
         this.email = email;
     }
 
-    public String getIdPatient() {
+    public int getIdPatient() {
         return idPatient;
     }
 
-    public void setIdPatient(String idPatient) {
+    public void setIdPatient(int idPatient) {
         this.idPatient = idPatient;
     }
 

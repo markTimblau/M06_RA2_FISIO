@@ -7,6 +7,9 @@ public class MalaltiaPacient {
     private String snomed_code;
     private String status;
     private String treatment;
+    private String dniPacient;
+    private Disease disease;
+    private Pacient pacient;
 
     public MalaltiaPacient(){ 
     }
@@ -59,9 +62,34 @@ public class MalaltiaPacient {
         this.treatment = treatment;
     }
 
+    public String getDniPacient() {
+        return dniPacient;
+    }
+
+    public void setDniPacient(String dniPacient) {
+        this.dniPacient = dniPacient;
+    }
+
+    public Disease getDisease() {
+        return disease;
+    }
+
+    public void setDisease(Disease disease) {
+        this.disease = disease;
+    }
+
+    public Pacient getPacient() {
+        return pacient;
+    }
+
+    public void setPacient(Pacient pacient) {
+        this.pacient = pacient;
+    }
+
     @Override
     public String toString() {
         return "MalaltiaPacient [id_diagnosis=" + id_diagnosis + ", id_patient=" + id_patient + ", snomed_code="
-                + snomed_code + ", status=" + status + ", treatment=" + treatment + "]";
+                + snomed_code + ", status=" + status + ", treatment=" + treatment
+                + ", disease=" + disease + ", pacient=" + pacient + "]";
     }
 }

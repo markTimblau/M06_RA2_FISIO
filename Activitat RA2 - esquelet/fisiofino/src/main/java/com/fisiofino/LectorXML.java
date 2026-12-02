@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.StringJoiner;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -42,6 +43,8 @@ public class LectorXML {
             Element arrel = doc.getDocumentElement();
             List<Pacient> pacients = new ArrayList<>();
 
+            p = null;
+            mp = null;
             // Comencem el recorregut recursiu per l'arrel, al nivell 0
             recorrer(arrel, 0,pacients,new ArrayList<>());
             return pacients;
@@ -52,13 +55,14 @@ public class LectorXML {
             Element arrel = doc.getDocumentElement();
             List<MalaltiaPacient> malalties = new ArrayList<>();
 
+            p = null;
+            mp = null;
             // Comencem el recorregut recursiu per l'arrel, al nivell 0
             recorrer(arrel, 0,new ArrayList<>(),malalties);
             return malalties;
     }
 
-    public static List<Disease> llegirDiseases(Path entradaXML)
-            throws IOException, ParserConfigurationException, SAXException {
+    public static List<Disease> llegirDiseases(Path entradaXML) throws IOException, ParserConfigurationException, SAXException {
         Document doc = obtenirDocument(entradaXML);
         NodeList codis = doc.getElementsByTagName("code");
         Map<String, Disease> diseases = new LinkedHashMap<>();
@@ -108,29 +112,30 @@ public class LectorXML {
         // Cas base 1: només tractem elements; els nodes de text de la indentació s'ignoren
         if (node.getNodeType() != Node.ELEMENT_NODE) return;
 
-        // Afegim els atributs de l'element (p. ex. id), sigui quin sigui el seu nom
+        // Llegim les dades de contacte emmagatzemades a l'atribut value.
         NamedNodeMap atributs = node.getAttributes();
-        for (int i = 0; i < atributs.getLength(); i++) {
-            Node at = atributs.item(i);
-            if (node.getNodeName().equals("telecom")) {
-                 if (p != null && at.getTextContent().contains("tel")) {
-                    p.setTelephone(at.getTextContent().substring(4));
-                }
-                if (p != null && at.getTextContent().contains("mailto")) {
-                    p.setEmail(at.getTextContent().substring(7));
+        if (node.getNodeName().equals("telecom") && p != null) {
+            Node value = atributs.getNamedItem("value");
+            if (value != null) {
+                String contacte = value.getNodeValue();
+                if (contacte.startsWith("tel:")) {
+                    p.setTelephone(contacte.substring(4));
+                } else if (contacte.startsWith("mailto:")) {
+                    p.setEmail(contacte.substring(7));
                 }
             }
-            /******************** HAS DE COMPLETAR EL CODI ***************/
         }
  
         // Cas base 2: element fulla (nom, cognoms...) -> mostrem nom i text a la mateixa línia
         if (esFulla(node)) {
-            //PACIENT
             if (p != null && node.getNodeName().equals("given")) {
-                p.setIdPatient(node.getTextContent());
+                p.setGivenName(node.getTextContent().trim());
             } 
             if (p != null && node.getNodeName().equals("family")) {
-                p.setFamilyName(node.getTextContent());
+                p.setFamilyName(node.getTextContent().trim());
+            }
+            if (p != null && node.getNodeName().equals("dni")) {
+                p.setNif(node.getTextContent().trim());
             }
             if (p != null && node.getNodeName().equals("birthTime")) {
                 Node value = node.getAttributes().getNamedItem("value");
@@ -139,33 +144,26 @@ public class LectorXML {
                 }
             }
             if (p != null && node.getNodeName().equals("administrativeGenderCode")) {
-                p.setGender(node.getTextContent());
+                Node code = node.getAttributes().getNamedItem("code");
+                if (code != null) {
+                    p.setGender(code.getNodeValue());
+                }
             }
             if (p != null && node.getNodeName().equals("postalCode")) {
-                p.setPostalCode(node.getTextContent());
+                p.setPostalCode(node.getTextContent().trim());
             }
             if (p != null && node.getNodeName().equals("city")) {
-                p.setCity(node.getTextContent());
+                p.setCity(node.getTextContent().trim());
             }
             if (p != null && node.getNodeName().equals("streetAddressLine")) {
-                p.setAddress(node.getTextContent());
+                p.setAddress(node.getTextContent().trim());
             }
             if (p != null && node.getNodeName().equals("country")) {
-                p.setCountry(node.getTextContent());
+                p.setCountry(node.getTextContent().trim());
             }
 
-            //MALALTIA PACIENT
-            if (mp != null && node.getNodeName().equals("statusCode")) {
-                mp.setStatus(node.getTextContent());
-            }
-            if (mp != null && node.getNodeName().equals("value")) {
-                mp.setTreatment(node.getTextContent());
-            }
-            if (mp != null && node.getNodeName().equals("id")) {
-                mp.setId_diagnosis(Integer.parseInt(node.getTextContent()));
-            }
-            if (mp != null && node.getNodeName().equals("subject")) {
-                mp.setId_patient(Integer.parseInt(node.getTextContent()));
+            if (mp != null && node.getNodeName().equals("status")) {
+                mp.setStatus(node.getTextContent().trim());
             }
             if (node.getNodeName().equals("code") && mp != null) {
                 Node codeSystem = node.getAttributes().getNamedItem("codeSystem");
@@ -179,6 +177,10 @@ public class LectorXML {
         /****************** HAS DE COMPLETAR EL CODI ********************/
         }
 
+        if (node.getNodeName().equals("treatment") && mp != null) {
+            afegirTractament((Element) node);
+        }
+
         // Element pare significa que creem un nou pacient
         if (nivell == 1) {
             p = new Pacient();
@@ -186,9 +188,9 @@ public class LectorXML {
 
         if (node.getNodeName().equals("problem")) {
             mp = new MalaltiaPacient();
-
-           /* DESCOMENTEU SI HO COMENTEU NECESSARI, dependrà de la vostra implementació  
-           mp.setDniPacient(p.getDniNie());  */  // la informació del pacient <recordTarget> apareix abans dels <problem>
+            if (p != null) {
+                mp.setDniPacient(p.getNif());
+            }
         }
 
         // Cas recursiu: explorem els fills un nivell més avall
@@ -204,6 +206,42 @@ public class LectorXML {
         if (nivell == 1) {
             pacients.add(p);
             p = null;
+        }
+    }
+
+    private static void afegirTractament(Element node) {
+        StringJoiner tractament = new StringJoiner(" ");
+        NodeList medicaments = node.getElementsByTagName("medication");
+        if (medicaments.getLength() > 0) {
+            String nom = medicaments.item(0).getTextContent().trim();
+            if (!nom.isEmpty()) {
+                tractament.add(nom);
+            }
+        }
+
+        NodeList dosis = node.getElementsByTagName("dose");
+        if (dosis.getLength() > 0) {
+            Element dosi = (Element) dosis.item(0);
+            String valor = dosi.getAttribute("value").trim();
+            String unitat = dosi.getAttribute("unit").trim();
+            if (!valor.isEmpty()) {
+                tractament.add(valor + (unitat.isEmpty() ? "" : " " + unitat));
+            }
+        }
+
+        NodeList frequencies = node.getElementsByTagName("frequency");
+        if (frequencies.getLength() > 0) {
+            String frequencia = frequencies.item(0).getTextContent().trim();
+            if (!frequencia.isEmpty()) {
+                tractament.add(frequencia);
+            }
+        }
+
+        if (tractament.length() > 0) {
+            String tractamentsAnteriors = mp.getTreatment();
+            mp.setTreatment(tractamentsAnteriors == null || tractamentsAnteriors.isBlank()
+                    ? tractament.toString()
+                    : tractamentsAnteriors + "; " + tractament);
         }
     }
 

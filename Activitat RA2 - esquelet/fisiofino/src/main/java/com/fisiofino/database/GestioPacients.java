@@ -15,6 +15,9 @@ public class GestioPacients {
 
 //Apartat 1: Insercions a partir del XML
     public boolean CreatePatient(Pacient p) throws SQLException {
+        if (findBydniNie(p.getNif()) != null) {
+            return false;
+        }
 
         boolean pacientCreat = false;
 
@@ -42,6 +45,9 @@ public class GestioPacients {
     }
 
     public boolean CreateMalaltia(Disease d) throws SQLException {
+        if (findMalaltia(d.getSnomedCode())) {
+            return false;
+        }
 
         boolean malaltiaCreada = false;
 
@@ -60,6 +66,23 @@ public class GestioPacients {
     }    
 
     public boolean CreateMalaltiaPacient(MalaltiaPacient mp) throws SQLException {
+        if (mp.getId_patient() <= 0) {
+            if (mp.getDniPacient() == null || mp.getDniPacient().isBlank()) {
+                throw new SQLException("El diagnòstic no té DNI/NIE per localitzar el pacient.");
+            }
+            Pacient pacient = findBydniNie(mp.getDniPacient());
+            if (pacient == null) {
+                throw new SQLException("No existeix cap pacient amb DNI/NIE " + mp.getDniPacient());
+            }
+            mp.setId_patient(pacient.getIdPatient());
+        }
+        if (!findMalaltia(mp.getSnomed_code())) {
+            throw new SQLException("No existeix la malaltia SNOMED " + mp.getSnomed_code());
+        }
+        if ("Activo".equalsIgnoreCase(mp.getStatus())
+                && findMalaltiaPacient(mp.getDniPacient(), mp.getSnomed_code(), "Activo")) {
+            return false;
+        }
 
         boolean malaltiaPacientCreada = false;
 
@@ -84,7 +107,7 @@ public class GestioPacients {
             
         Pacient p = null;
 
-        String sql = "SELECT * FROM patient WHERE dni_nie = ?";
+        String sql = "SELECT * FROM patient WHERE nif = ?";
 
         try (Connection con = Connexio.obtenirConnexio();
             PreparedStatement ps = con.prepareStatement(sql)) {
@@ -94,6 +117,7 @@ public class GestioPacients {
             ResultSet rs = ps.executeQuery();
             if (rs.next()) {
                 p = new Pacient();
+                p.setIdPatient(rs.getInt("id_patient"));
                 p.setGivenName(rs.getString("given_name"));
                 p.setFamilyName(rs.getString("family_name"));
                 p.setNif(rs.getString("nif"));
@@ -111,10 +135,15 @@ public class GestioPacients {
     }
 
 //Apartat 3: Malalties del pacient
-    public List<MalaltiaPacient> findDiseaseBydniNie(String dni_nie) throws SQLException {
+    public List<MalaltiaPacient> findDiseaseByDniNie(String dni_nie) throws SQLException {
         List<MalaltiaPacient> malaltiespacient = new ArrayList<MalaltiaPacient>();
 
-        String sql = "SELECT pd.id_patient, pd.snomed_code, pd.status, pd.treatment FROM patient_disease pd JOIN patient p ON pd.id_patient = p.id_patient WHERE p.dni_nie = ?";
+        String sql = "SELECT pd.id_diagnosis, pd.id_patient, pd.snomed_code, pd.status, "
+                + "pd.treatment, d.name_disease, p.given_name, p.family_name, p.nif "
+                + "FROM patient_disease pd "
+                + "JOIN patient p ON pd.id_patient = p.id_patient "
+                + "JOIN disease d ON pd.snomed_code = d.snomed_code "
+                + "WHERE p.nif = ?";
 
         try (Connection con = Connexio.obtenirConnexio();
             PreparedStatement ps = con.prepareStatement(sql)) {
@@ -124,14 +153,24 @@ public class GestioPacients {
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
                 MalaltiaPacient mp = new MalaltiaPacient();
+                mp.setId_diagnosis(rs.getInt("id_diagnosis"));
                 mp.setId_patient(rs.getInt("id_patient"));
                 mp.setSnomed_code(rs.getString("snomed_code"));
                 mp.setStatus(rs.getString("status"));
                 mp.setTreatment(rs.getString("treatment"));
+                Disease disease = new Disease(
+                        rs.getString("snomed_code"),
+                        rs.getString("name_disease"));
+                mp.setDisease(disease);
+                Pacient pacient = new Pacient();
+                pacient.setIdPatient(rs.getInt("id_patient"));
+                pacient.setGivenName(rs.getString("given_name"));
+                pacient.setFamilyName(rs.getString("family_name"));
+                pacient.setNif(rs.getString("nif"));
+                mp.setPacient(pacient);
                 malaltiespacient.add(mp);
             }
         }
-
         return malaltiespacient;
     }
 
@@ -146,7 +185,7 @@ public class GestioPacients {
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
                 Pacient p = new Pacient();
-                p = new Pacient();
+                p.setIdPatient(rs.getInt("id_patient"));
                 p.setGivenName(rs.getString("given_name"));
                 p.setFamilyName(rs.getString("family_name"));
                 p.setNif(rs.getString("nif"));
@@ -160,9 +199,7 @@ public class GestioPacients {
                 p.setEmail(rs.getString("email"));
                 pacients.add(p);
             }
-            }
-        /**************** HAS DE COMPLETAR EL CODI *******************/
-        
+        }
         return pacients;
     }
 
@@ -170,7 +207,17 @@ public class GestioPacients {
     public boolean updateStatus (int idPacient, String snomedCode, String status) throws SQLException {
         boolean modificat = false;
 
-        /**************** HAS DE COMPLETAR EL CODI *******************/
+        String sql = "UPDATE patient_disease SET status = ? WHERE id_patient = ? AND snomed_code = ?";
+
+        try (Connection con = Connexio.obtenirConnexio();
+            PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setString(1, status);
+            ps.setInt(2, idPacient);
+            ps.setString(3, snomedCode);
+
+            modificat = ps.executeUpdate() > 0;
+        }
 
         return  modificat;
     }
@@ -182,14 +229,14 @@ public class GestioPacients {
         String sql = "SELECT EXISTS (SELECT 1 FROM disease WHERE snomed_code = ?)";
 
         try (Connection con = Connexio.obtenirConnexio();
-            PreparedStatement ps = con.prepareStatement(sql, new String[]{"id"})) {
+            PreparedStatement ps = con.prepareStatement(sql)) {
         
             ps.setString(1, SnomedCode);
             
             ResultSet rs = ps.executeQuery();
 
             if (rs.next()){
-                esMalaltia = true;
+                esMalaltia = rs.getBoolean(1);
             }
         }
 
@@ -199,8 +246,23 @@ public class GestioPacients {
     public boolean findMalaltiaPacient (String dniPacient, String SnomedCode, String status) throws SQLException {
         boolean esMalaltiaPacient = false;
 
-        /**************** HAS DE COMPLETAR EL CODI *******************/
-        
+        String sql = "SELECT EXISTS (SELECT 1 FROM patient_disease pd "
+                + "JOIN patient p ON p.id_patient = pd.id_patient "
+                + "WHERE p.nif = ? AND pd.snomed_code = ? AND pd.status = ?)";
+
+        try (Connection con = Connexio.obtenirConnexio();
+            PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setString(1, dniPacient);
+            ps.setString(2, SnomedCode);
+            ps.setString(3, status);
+
+            ResultSet rs = ps.executeQuery();
+
+            if (rs.next()) {
+                esMalaltiaPacient = rs.getBoolean(1);
+            }
+        }
         return esMalaltiaPacient;
     }
 
